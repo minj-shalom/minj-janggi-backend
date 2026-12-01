@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -26,6 +28,32 @@ export class PointDto {
   @Min(0)
   @Max(9)
   rank: number;
+}
+
+export class MoveHistoryDto {
+  @ApiProperty({ description: '처음 보드', type: 'array', items: { type: 'array' } })
+  @IsJanggiBoard()
+  initialBoard: any;
+
+  @ApiProperty({
+    description: '지금까지 둔 수 (한수쉼은 from 과 to 가 같음)',
+    type: 'array',
+  })
+  @IsArray()
+  @ArrayMaxSize(400)
+  @ValidateNested({ each: true })
+  @Type(() => MoveDto)
+  moves: MoveDto[];
+}
+
+export class MoveDto {
+  @ValidateNested()
+  @Type(() => PointDto)
+  from: PointDto;
+
+  @ValidateNested()
+  @Type(() => PointDto)
+  to: PointDto;
 }
 
 export class PositionDto {
@@ -60,6 +88,16 @@ export class PositionDto {
   @Min(0)
   @Max(200)
   moveCount?: number;
+
+  @ApiPropertyOptional({
+    description:
+      '처음 보드와 지금까지의 수순. 같은 국면을 3번 넘게 만드는 수(동일 수 반복)를 막는 규칙 판정에 필요합니다. 생략하면 반복 제한 없이 판정합니다.',
+    type: MoveHistoryDto,
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => MoveHistoryDto)
+  history?: MoveHistoryDto;
 }
 
 export class BestMoveDto {

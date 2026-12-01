@@ -22,7 +22,7 @@ import {
   type KindName,
   type SideName,
 } from './constants.js';
-import { Position, moveFrom, moveTo } from './position.js';
+import { Position, encodeMove, moveFrom, moveTo } from './position.js';
 import { legalMoves } from './rules.js';
 import { palaceOf } from './tables.js';
 
@@ -87,6 +87,35 @@ export const positionFromJson = (
     lastMovePassed,
     moveCount,
   );
+
+/**
+ * 처음 보드와 지금까지의 수순으로 국면을 만들어요 (같은 국면 반복 제한에 쓰는 국면 기록이 함께 담김).
+ * 수순이 현재 보드 · 차례와 맞지 않으면 기록 없이 보드만으로 만들어요.
+ */
+export function positionFromHistory(
+  board: BoardJson,
+  turn: SideName,
+  initialBoard: BoardJson,
+  moves: { from: PointJson; to: PointJson }[],
+): Position | null {
+  const pos = Position.fromBoard(boardFromJson(initialBoard), 0);
+  for (const move of moves) {
+    const from = squareOf(move.from.file, move.from.rank);
+    const to = squareOf(move.to.file, move.to.rank);
+    const piece = pos.board[from];
+    if (piece === 0 || sideOf(piece) !== pos.side) return null;
+    pos.makeMove(
+      from === to
+        ? pos.passMove()
+        : encodeMove(from, to, pos.board[to], piece),
+    );
+  }
+  const same =
+    pos.side === sideToIndex(turn) &&
+    JSON.stringify(boardToJson(pos.board)) ===
+      JSON.stringify(boardToJson(boardFromJson(board)));
+  return same ? pos : null;
+}
 
 export const pointToJson = (sq: number): PointJson => ({
   file: fileOf(sq),

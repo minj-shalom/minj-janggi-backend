@@ -81,6 +81,9 @@ export class EnginePoolService implements OnModuleDestroy {
       slot.worker.postMessage({
         board: Array.from(task.position.board),
         side: task.position.side,
+        lastPassed: task.position.lastPassed,
+        plyCount: task.position.plyCount,
+        history: task.position.exportHistory(),
         options: task.options,
       });
     }

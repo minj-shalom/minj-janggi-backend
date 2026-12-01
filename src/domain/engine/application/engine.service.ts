@@ -9,18 +9,26 @@ import {
   legalMoves,
   moveFrom,
   moveToJson,
+  positionFromHistory,
   positionFromJson,
   resolveOptions,
   validatePosition,
   squareOf,
   type BoardJson,
   type LevelCode,
+  type MoveJson,
   type PointJson,
+  type Position,
   type SearchOptions,
 } from '../../janggi/index.js';
 import type { SideName } from '../../janggi/index.js';
 import { BusinessException } from '../../../common/exceptions/exception/business.exception.js';
 import { GameExceptionCode } from '../../../common/exceptions/error-codes/game.exception.codes.js';
+
+interface MoveHistory {
+  initialBoard: BoardJson;
+  moves: Pick<MoveJson, 'from' | 'to'>[];
+}
 
 /** 난이도 설정을 DB 에서 다시 읽는 간격 */
 const OPTIONS_CACHE_MS = 60_000;
@@ -63,10 +71,17 @@ export class EngineService {
     level: LevelCode,
     lastMovePassed = false,
     moveCount = 0,
+    history?: MoveHistory,
   ) {
     this.assertValidPosition(board, turn);
     const options = await this.getOptions(level);
-    const position = positionFromJson(board, turn, lastMovePassed, moveCount);
+    const position = this.buildPosition(
+      board,
+      turn,
+      lastMovePassed,
+      moveCount,
+      history,
+    );
     if (gameEnd(position))
       throw new BusinessException(
         GameExceptionCode.NO_LEGAL_MOVE,
@@ -92,9 +107,16 @@ export class EngineService {
     from?: PointJson,
     lastMovePassed = false,
     moveCount = 0,
+    history?: MoveHistory,
   ) {
     this.assertValidPosition(board, turn);
-    const position = positionFromJson(board, turn, lastMovePassed, moveCount);
+    const position = this.buildPosition(
+      board,
+      turn,
+      lastMovePassed,
+      moveCount,
+      history,
+    );
     const fromSquare = from ? squareOf(from.file, from.rank) : null;
     const moves = legalMoves(position)
       .filter((m) => fromSquare === null || moveFrom(m) === fromSquare)
@@ -116,6 +138,22 @@ export class EngineService {
         : null,
       moves: end ? [] : moves,
     };
+  }
+
+  /** 수순이 있으면 국면 기록까지 담아서(같은 국면 반복 제한), 없거나 맞지 않으면 보드만으로 만듭니다. */
+  private buildPosition(
+    board: BoardJson,
+    turn: SideName,
+    lastMovePassed: boolean,
+    moveCount: number,
+    history?: MoveHistory,
+  ): Position {
+    const replayed = history
+      ? positionFromHistory(board, turn, history.initialBoard, history.moves)
+      : null;
+    return (
+      replayed ?? positionFromJson(board, turn, lastMovePassed, moveCount)
+    );
   }
 
   private assertValidPosition(board: BoardJson, turn: SideName): void {

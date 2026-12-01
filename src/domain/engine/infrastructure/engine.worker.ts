@@ -9,6 +9,10 @@ import {
 interface WorkerRequest {
   board: number[];
   side: number;
+  lastPassed: boolean;
+  plyCount: number;
+  /** 앞서 나온 국면의 해시 (같은 국면 반복 제한) */
+  history: number[];
   options: SearchOptions;
 }
 
@@ -17,7 +21,10 @@ parentPort!.on('message', (request: WorkerRequest) => {
     const position = Position.fromBoard(
       Int8Array.from(request.board),
       request.side,
+      request.lastPassed,
+      request.plyCount,
     );
+    position.importHistory(request.history);
     parentPort!.postMessage({
       ok: true,
       result: chooseMove(position, request.options),

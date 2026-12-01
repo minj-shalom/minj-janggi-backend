@@ -4,7 +4,7 @@ import { boardToJson, type BoardJson, positionFromJson } from './codec.js';
 import { generateMoves } from './movegen.js';
 import { MAX_MOVES } from './constants.js';
 import { moveFrom, moveTo, isPass, Position } from './position.js';
-import { legalMoves } from './rules.js';
+import { legalMoves, realLegalMoves } from './rules.js';
 
 /**
  * 엔진과 전혀 다른 방식(좌표 계산)으로 다시 구현한 기준 규칙.
@@ -264,8 +264,7 @@ describe('기준 규칙(독립 구현)과 엔진 비교', () => {
         const reference = refPseudo(grid, side).sort();
         expect(engine, `pseudo game ${game} ply ${ply}`).toEqual(reference);
 
-        const engineLegal = legalMoves(pos)
-          .filter((m) => !isPass(m))
+        const engineLegal = realLegalMoves(pos)
           .map(decode)
           .sort();
         expect(engineLegal, `legal game ${game} ply ${ply}`).toEqual(
@@ -279,7 +278,7 @@ describe('기준 규칙(독립 구현)과 엔진 비교', () => {
         );
 
         positions++;
-        const moves = legalMoves(pos).filter((m) => !isPass(m));
+        const moves = realLegalMoves(pos);
         if (moves.length === 0) break;
         // 가끔은 잡는 수를 우선해서 기물이 줄어드는 끝 국면도 만들어 봄
         const captures = moves.filter((m) => ((m >> 14) & 15) !== 0);
@@ -298,7 +297,7 @@ describe('기준 규칙(독립 구현)과 엔진 비교', () => {
       'cho',
     );
     for (let i = 0; i < 80; i++) {
-      const moves = legalMoves(pos).filter((m) => !isPass(m));
+      const moves = realLegalMoves(pos);
       if (moves.length === 0) break;
       const before = {
         board: Array.from(pos.board),

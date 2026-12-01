@@ -68,16 +68,25 @@ function playRandom(seed: number, maxPlies: number, passRate = 0) {
   return { pos, moves };
 }
 
-/** 초가 마(1,9)를 (0,7) 로 보냈다 되돌리고, 한도 마(1,0)를 (0,2) 로 보냈다 되돌리는 4수 한 바퀴 */
-function horseShuffle(rounds: number) {
-  const choHorse = { side: 'cho' as const, kind: 'horse' };
-  const hanHorse = { side: 'han' as const, kind: 'horse' };
+/** 기물을 잡지 않는 수만으로 n 수를 두는 수순 (같은 국면 반복 제한에 걸리지 않게 시드로 고름) */
+function quietMoves(n: number) {
+  let a = 1;
+  const rnd = () => (a = (a * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const pos = Position.fromBoard(createInitialBoard('MSSM', 'SMSM'), 0);
   const moves: any[] = [];
-  for (let i = 0; i < rounds; i++) {
-    moves.push(moveJson({ file: 1, rank: 9 }, { file: 0, rank: 7 }, choHorse));
-    moves.push(moveJson({ file: 1, rank: 0 }, { file: 0, rank: 2 }, hanHorse));
-    moves.push(moveJson({ file: 0, rank: 7 }, { file: 1, rank: 9 }, choHorse));
-    moves.push(moveJson({ file: 0, rank: 2 }, { file: 1, rank: 0 }, hanHorse));
+  for (let i = 0; i < n; i++) {
+    const quiet = legalMoves(pos).filter(
+      (m) => !isPass(m) && pos.board[moveTo(m)] === 0,
+    );
+    const m = quiet[Math.floor(rnd() * quiet.length)];
+    const piece = pos.board[moveFrom(m)];
+    moves.push(
+      moveJson(pt(moveFrom(m)), pt(moveTo(m)), {
+        side: indexToSide(sideOf(piece)),
+        kind: KIND_NAMES[kindOf(piece)],
+      }),
+    );
+    pos.makeMove(m);
   }
   return moves;
 }
@@ -146,11 +155,11 @@ describe('대국 재생 검증', () => {
 
   describe('200수 제한', () => {
     it('199수까지는 계속, 200수가 되면 점수로 승부한다 (한 73.5 : 초 72 → 한 승)', () => {
-      const at199 = horseShuffle(49).concat(horseShuffle(1).slice(0, 3));
+      const at199 = quietMoves(199);
       expect(at199).toHaveLength(199);
       expect(replayGame(dtoOf(at199)).end).toBeNull();
 
-      const all = horseShuffle(50);
+      const all = quietMoves(200);
       expect(all).toHaveLength(200);
       const replay = replayGame(dtoOf(all));
       expect(replay.end).toEqual({
@@ -181,10 +190,10 @@ describe('대국 재생 검증', () => {
     });
 
     it('200수가 넘는 수는 둘 수 없다', () => {
-      const tooMany = horseShuffle(50).concat(horseShuffle(1).slice(0, 1));
+      const tooMany = quietMoves(201);
       expect(tooMany).toHaveLength(201);
       // 보드 · 차례는 200수까지 재생한 결과를 쓰고 수순만 201수로 늘림
-      const dto = dtoOf(tooMany, {}, horseShuffle(50));
+      const dto = dtoOf(tooMany, {}, quietMoves(200));
       expect(() => replayGame(dto)).toThrow(/201번째 수: 이미 끝난 대국/);
     });
   });

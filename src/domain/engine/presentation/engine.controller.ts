@@ -51,6 +51,7 @@ export class EngineController {
       dto.level,
       dto.position.lastMovePassed,
       dto.position.moveCount,
+      dto.position.history,
     );
     return { data, message: '다음 수를 계산했습니다.' };
   }
@@ -80,6 +81,7 @@ export class EngineController {
       dto.from,
       dto.lastMovePassed,
       dto.moveCount,
+      dto.history,
     );
     return { data, message: '합법 수를 조회했습니다.' };
   }

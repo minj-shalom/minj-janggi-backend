@@ -529,3 +529,52 @@ describe('국면 검증', () => {
     expect(validatePosition(board(pieces), 'han')).not.toBeNull(); // 한이 둘 차례면 초가 장군을 방치한 것
   });
 });
+
+describe('같은 국면 반복 제한', () => {
+  // 초 차 (8,9) ↔ (8,8) 를 오가고 한 장은 (5,0) ↔ (5,1) 를 오가는 국면
+  const start = () =>
+    positionFromJson(
+      board([
+        ['cho', 'general', 3, 9],
+        ['han', 'general', 5, 0],
+        ['cho', 'chariot', 8, 9],
+        ...padding(),
+      ]),
+      'cho',
+    );
+  const play = (pos: Position, from: [number, number], to: [number, number]) => {
+    const f = from[1] * 9 + from[0];
+    const t = to[1] * 9 + to[0];
+    const m = legalMoves(pos).find((x) => moveFrom(x) === f && moveTo(x) === t);
+    expect(m).toBeDefined();
+    pos.makeMove(m!);
+  };
+  const canPlay = (pos: Position, from: [number, number], to: [number, number]) =>
+    legalMoves(pos).some(
+      (x) =>
+        moveFrom(x) === from[1] * 9 + from[0] && moveTo(x) === to[1] * 9 + to[0],
+    );
+
+  it('같은 국면을 세 번째로 만드는 수는 둘 수 없다', () => {
+    const pos = start();
+    // 같은 4수 한 바퀴를 두 번 돌면 처음 국면이 세 번째로 돌아오려 함
+    play(pos, [8, 9], [8, 8]);
+    play(pos, [5, 0], [5, 1]);
+    play(pos, [8, 8], [8, 9]);
+    play(pos, [5, 1], [5, 0]); // 처음 국면 (2번째) - 허용
+    play(pos, [8, 9], [8, 8]);
+    play(pos, [5, 0], [5, 1]);
+    play(pos, [8, 8], [8, 9]);
+    expect(canPlay(pos, [5, 1], [5, 0])).toBe(false); // 처음 국면 (3번째) - 금지
+    expect(canPlay(pos, [5, 1], [4, 1])).toBe(true); // 다른 수는 가능
+  });
+
+  it('두 번째까지는 허용한다', () => {
+    const pos = start();
+    play(pos, [8, 9], [8, 8]);
+    play(pos, [5, 0], [5, 1]);
+    play(pos, [8, 8], [8, 9]);
+    play(pos, [5, 1], [5, 0]);
+    expect(canPlay(pos, [8, 9], [8, 8])).toBe(true);
+  });
+});

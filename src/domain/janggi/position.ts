@@ -56,6 +56,10 @@ export class Position {
   readonly points = new Int16Array(2);
   private readonly passStack = new Uint8Array(4096);
   private stackTop = 0;
+  /** 지금까지 나온 국면의 해시 (맨 끝이 현재 국면). 같은 국면 반복 제한에 씀 */
+  private readonly histLo = new Int32Array(4096);
+  private readonly histHi = new Int32Array(4096);
+  private histTop = 0;
 
   /** 점수(덤 포함, 100 배 한 값): 초 = 남은 기물 합, 한 = 남은 기물 합 + 1.5 */
   total(side: number): number {
@@ -94,17 +98,54 @@ export class Position {
       pos.hashLo ^= ZSIDE_LO;
       pos.hashHi ^= ZSIDE_HI;
     }
+    pos.histLo[0] = pos.hashLo;
+    pos.histHi[0] = pos.hashHi;
+    pos.histTop = 1;
     return pos;
   }
 
   clone(): Position {
-    return Position.fromBoard(
+    const copy = Position.fromBoard(
       this.board,
       this.side,
       this.lastPassed,
       this.plyCount,
       this.pst,
     );
+    copy.histLo.set(this.histLo.subarray(0, this.histTop));
+    copy.histHi.set(this.histHi.subarray(0, this.histTop));
+    copy.histTop = this.histTop;
+    return copy;
+  }
+
+  /** 현재 국면 앞에 나온 국면들의 해시를 [lo, hi, lo, hi, ...] 로 (워커로 넘길 때 씀) */
+  exportHistory(): number[] {
+    const out: number[] = [];
+    for (let i = 0; i < this.histTop - 1; i++)
+      out.push(this.histLo[i], this.histHi[i]);
+    return out;
+  }
+
+  /** exportHistory 로 내보낸 해시를 현재 국면 앞에 이어 붙임 */
+  importHistory(pairs: ArrayLike<number>): void {
+    const n = pairs.length >> 1;
+    this.histLo[n] = this.hashLo;
+    this.histHi[n] = this.hashHi;
+    for (let i = 0; i < n; i++) {
+      this.histLo[i] = pairs[2 * i];
+      this.histHi[i] = pairs[2 * i + 1];
+    }
+    this.histTop = n + 1;
+  }
+
+  /** 현재 국면이 지금까지(이번 포함) 몇 번 나왔는지 */
+  repetitionCount(): number {
+    let count = 0;
+    for (let i = 0; i < this.histTop; i++) {
+      if (this.histLo[i] === this.hashLo && this.histHi[i] === this.hashHi)
+        count++;
+    }
+    return count;
   }
 
   /** 한수쉼 수 (장의 칸에서 제자리) */
@@ -128,6 +169,7 @@ export class Position {
       this.side ^= 1;
       this.hashLo ^= ZSIDE_LO;
       this.hashHi ^= ZSIDE_HI;
+      this.pushHistory();
       return;
     }
     const cap = (m >> 14) & 15;
@@ -150,12 +192,20 @@ export class Position {
     }
     this.score += this.side === CHO ? delta : -delta;
     this.side ^= 1;
+    this.pushHistory();
+  }
+
+  private pushHistory(): void {
+    this.histLo[this.histTop] = this.hashLo;
+    this.histHi[this.histTop] = this.hashHi;
+    this.histTop++;
   }
 
   unmakeMove(m: number): void {
     const from = m & 127;
     const to = (m >> 7) & 127;
     const was = this.passStack[--this.stackTop] === 1;
+    this.histTop--;
     this.plyCount--;
     if (this.lastPassed !== was) {
       this.hashLo ^= ZPASS_LO;
