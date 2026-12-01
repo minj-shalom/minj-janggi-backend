@@ -198,3 +198,20 @@ for (let sq = 0; sq < SQUARES; sq++) {
     for (const t of targets) SOLDIER_ATTACKERS[side][t].push(sq);
   }
 }
+
+/**
+ * KING_DANGER[장 칸 * 90 + 칸] = 1 이면, 그 칸에 있던 기물이 움직일 때 장이 공격에 노출될 수 있음.
+ * isAttacked 가 보는 공격(차 · 포의 줄, 마 · 상의 다리)에 쓰이는 칸만 표시해서,
+ * 그 밖의 기물이 움직일 때는 장 안전 검사를 건너뛰어도 결과가 같게 함.
+ */
+export const KING_DANGER = new Uint8Array(SQUARES * SQUARES);
+for (let king = 0; king < SQUARES; king++) {
+  for (const ray of RAYS[king]) for (const sq of ray) KING_DANGER[king * SQUARES + sq] = 1;
+  const horses = HORSE_ATTACKERS[king];
+  for (let i = 0; i < horses.length; i += 2) KING_DANGER[king * SQUARES + horses[i + 1]] = 1;
+  const elephants = ELEPHANT_ATTACKERS[king];
+  for (let i = 0; i < elephants.length; i += 3) {
+    KING_DANGER[king * SQUARES + elephants[i + 1]] = 1;
+    KING_DANGER[king * SQUARES + elephants[i + 2]] = 1;
+  }
+}

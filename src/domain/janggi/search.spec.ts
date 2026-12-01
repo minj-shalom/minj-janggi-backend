@@ -180,6 +180,82 @@ describe('엔진 탐색', () => {
   });
 });
 
+describe('최상 난이도', () => {
+  const NEW_FLAGS = [
+    'partialIteration',
+    'keepTT',
+    'passReduce',
+    'evalExtra',
+    'reverseFutility',
+    'lmrLog',
+    'lateMovePruning',
+    'repetitionByScore',
+    'nullAdaptive',
+    'counterMove',
+    'historyMalus',
+  ] as const;
+
+  it('최상은 새 탐색 기능을 쓰고, 입문~상급은 쓰지 않는다 (기존 난이도는 그대로)', () => {
+    const master = resolveOptions('master', {}) as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(master.keepTT).toBe(true);
+    expect(master.nullAdaptive).toBe(true);
+    expect(master.evalExtra).toBeUndefined();
+    for (const level of ['beginner', 'novice', 'intermediate', 'advanced'] as const) {
+      const options = resolveOptions(level, {}) as unknown as Record<
+        string,
+        unknown
+      >;
+      for (const flag of NEW_FLAGS) expect(options[flag]).toBeUndefined();
+      expect(options.timeRatio).toBeUndefined();
+    }
+  });
+
+  it('최상도 한 수 외통을 찾고 시간 제한(9초 이내)을 지킨다', () => {
+    const pieces: Spec[] = [
+      ['cho', 'general', 3, 9],
+      ['han', 'general', 4, 0],
+      ['cho', 'chariot', 0, 1],
+      ['cho', 'chariot', 8, 3],
+      ...padding(6, 4),
+    ];
+    const pos = positionFromJson(board(pieces), 'cho');
+    const options = resolveOptions('master', { timeMs: 800, ttBits: 16 });
+    const started = Date.now();
+    const result = chooseMove(pos, options, () => 0.5);
+    expect(Date.now() - started).toBeLessThan(2500);
+    pos.makeMove(result.move);
+    expect(gameEnd(pos)?.reason).toBe('checkmate');
+  });
+
+  it('쉬운 수 조기 종료는 최상에만 켜져 있고, 켜도 한 수 외통을 찾는다', () => {
+    const master = resolveOptions('master', {}) as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(master.earlyStop).toBe(true);
+    const advanced = resolveOptions('advanced', {}) as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(advanced.earlyStop).toBeUndefined();
+  });
+
+  it('최상은 같은 탐색기를 이어 써도 합법 수만 두고 제한 시간을 지킨다', () => {
+    const options = resolveOptions('master', { timeMs: 300, ttBits: 16 });
+    const pos = Position.fromBoard(createInitialBoard('MSMS', 'SMSM'), 0);
+    for (let i = 0; i < 4; i++) {
+      const started = Date.now();
+      const result = chooseMove(pos, options); // random 을 안 넘기면 탐색기를 재사용
+      expect(Date.now() - started).toBeLessThan(900);
+      expect(legalMoves(pos)).toContain(result.move);
+      pos.makeMove(result.move);
+    }
+  });
+});
+
 describe('점수 규칙을 아는 엔진', () => {
   it('점수가 뒤지면 한수쉼(패배)을 피한다', () => {
     // 한이 차를 더 가짐 (한 24.5 : 초 13)

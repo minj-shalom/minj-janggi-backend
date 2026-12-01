@@ -44,6 +44,8 @@ export class Position {
   readonly generals = new Int8Array(2).fill(-1);
   hashLo = 0;
   hashHi = 0;
+  /** 위치 점수표 (기본은 PST. 최상은 자기 대전 데이터로 튜닝한 표를 씀) */
+  pst: Int16Array = PST;
   /** 초 기준 위치 점수 (초 기물 점수 합 - 한 기물 점수 합) */
   score = 0;
   /** 직전 수가 한수쉼이었는지 (점수가 뒤진 쪽이 쉬면 패배하는 규칙 판정에 씀) */
@@ -65,8 +67,10 @@ export class Position {
     side: number,
     lastPassed = false,
     plyCount = 0,
+    pst: Int16Array = PST,
   ): Position {
     const pos = new Position();
+    pos.pst = pst;
     pos.side = side;
     pos.lastPassed = lastPassed;
     pos.plyCount = plyCount;
@@ -84,7 +88,7 @@ export class Position {
       pos.hashLo ^= ZLO[piece * SQUARES + sq];
       pos.hashHi ^= ZHI[piece * SQUARES + sq];
       pos.score +=
-        owner === CHO ? PST[piece * SQUARES + sq] : -PST[piece * SQUARES + sq];
+        owner === CHO ? pst[piece * SQUARES + sq] : -pst[piece * SQUARES + sq];
     }
     if (side === HAN) {
       pos.hashLo ^= ZSIDE_LO;
@@ -99,6 +103,7 @@ export class Position {
       this.side,
       this.lastPassed,
       this.plyCount,
+      this.pst,
     );
   }
 
@@ -133,13 +138,14 @@ export class Position {
     const a = piece * SQUARES;
     this.hashLo ^= ZLO[a + from] ^ ZLO[a + to] ^ ZSIDE_LO;
     this.hashHi ^= ZHI[a + from] ^ ZHI[a + to] ^ ZSIDE_HI;
-    let delta = PST[a + to] - PST[a + from];
+    const pst = this.pst;
+    let delta = pst[a + to] - pst[a + from];
     if ((piece & 7) === GENERAL) this.generals[this.side] = to;
     if (cap !== 0) {
       const c = cap * SQUARES + to;
       this.hashLo ^= ZLO[c];
       this.hashHi ^= ZHI[c];
-      delta += PST[c];
+      delta += pst[c];
       this.points[cap >> 3] -= KIND_VALUE[cap & 7];
     }
     this.score += this.side === CHO ? delta : -delta;
@@ -171,13 +177,14 @@ export class Position {
     const a = piece * SQUARES;
     this.hashLo ^= ZLO[a + from] ^ ZLO[a + to] ^ ZSIDE_LO;
     this.hashHi ^= ZHI[a + from] ^ ZHI[a + to] ^ ZSIDE_HI;
-    let delta = PST[a + to] - PST[a + from];
+    const pst = this.pst;
+    let delta = pst[a + to] - pst[a + from];
     if ((piece & 7) === GENERAL) this.generals[this.side] = from;
     if (cap !== 0) {
       const c = cap * SQUARES + to;
       this.hashLo ^= ZLO[c];
       this.hashHi ^= ZHI[c];
-      delta += PST[c];
+      delta += pst[c];
       this.points[cap >> 3] += KIND_VALUE[cap & 7];
     }
     this.score -= this.side === CHO ? delta : -delta;

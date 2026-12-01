@@ -211,9 +211,11 @@ export class SaveGameDto {
   @IsIn(['playing', 'finished'])
   status: 'playing' | 'finished';
 
-  @ApiProperty({ enum: ['beginner', 'novice', 'intermediate', 'advanced'] })
-  @IsIn(['beginner', 'novice', 'intermediate', 'advanced'])
-  level: 'beginner' | 'novice' | 'intermediate' | 'advanced';
+  @ApiProperty({
+    enum: ['beginner', 'novice', 'intermediate', 'advanced', 'master'],
+  })
+  @IsIn(['beginner', 'novice', 'intermediate', 'advanced', 'master'])
+  level: 'beginner' | 'novice' | 'intermediate' | 'advanced' | 'master';
 
   @ApiProperty({ type: TimeControlDto })
   @ValidateNested()

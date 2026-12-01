@@ -78,6 +78,9 @@ export class GameService {
     assertResultConsistent(dto, replay);
 
     await this.em.transactional(async (em) => {
+      // 같은 대국의 저장이 동시에 들어오면(수를 둔 직후 저장과 주기적 자동 저장이 겹침) 둘 다 같은 수 번호를 넣으려다
+      // 중복 제약에 걸리므로, 대국 id 로 잠가서 하나씩 처리함 (트랜잭션이 끝나면 자동으로 풀림)
+      await em.execute('select pg_advisory_xact_lock(hashtext(?))', [id]);
       const now = new Date();
       const level = await em.findOne(Level, {
         code: upper(dto.level),

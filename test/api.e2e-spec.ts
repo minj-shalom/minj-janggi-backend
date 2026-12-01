@@ -171,12 +171,14 @@ describe.skipIf(!hasDb)('API (e2e, 실제 DB)', () => {
       'novice',
       'intermediate',
       'advanced',
+      'master',
     ]);
     expect(levels.map((l: Json) => l.name)).toEqual([
       '입문',
       '초급',
       '중급',
       '상급',
+      '최상',
     ]);
 
     const setups = (await http().get('/api/setups').expect(200)).body.data;

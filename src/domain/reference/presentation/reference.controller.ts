@@ -19,7 +19,7 @@ export class ReferenceController {
   @ApiOperation({
     summary: '난이도 목록 조회',
     description:
-      '입문 · 초급 · 중급 · 상급 (id 는 beginner · novice · intermediate · advanced).',
+      '입문 · 초급 · 중급 · 상급 · 최상 (id 는 beginner · novice · intermediate · advanced · master).',
   })
   @ApiOkResponse({ description: '난이도 목록을 조회했습니다.' })
   async getLevels() {

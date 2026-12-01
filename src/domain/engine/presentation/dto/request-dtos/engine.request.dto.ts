@@ -70,10 +70,10 @@ export class BestMoveDto {
 
   @ApiProperty({
     description: '난이도',
-    enum: ['beginner', 'novice', 'intermediate', 'advanced'],
+    enum: ['beginner', 'novice', 'intermediate', 'advanced', 'master'],
   })
-  @IsIn(['beginner', 'novice', 'intermediate', 'advanced'])
-  level: 'beginner' | 'novice' | 'intermediate' | 'advanced';
+  @IsIn(['beginner', 'novice', 'intermediate', 'advanced', 'master'])
+  level: 'beginner' | 'novice' | 'intermediate' | 'advanced' | 'master';
 }
 
 export class LegalMovesDto extends PositionDto {
