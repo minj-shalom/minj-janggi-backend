@@ -135,9 +135,9 @@ Node 는 22.22 / 24.15 이상이 필요합니다. (Nest 12 도구 요구 사항)
 
 ```bash
 # 1) 테스트용 DB 만들기 + 마이그레이션 · 시딩 (minj-janggi-migration 에서, DB_NAME 만 바꿔서)
-DB_NAME=janggi_e2e yarn migration:up:local
-DB_NAME=janggi_e2e yarn migration:seeder:local
+DB_NAME=minj_janggi_db_e2e yarn migration:up:local
+DB_NAME=minj_janggi_db_e2e yarn migration:seeder:local
 
 # 2) 테스트 실행
-POSTGRES_HOST=localhost POSTGRES_PORT=5434 POSTGRES_USER=... POSTGRES_PASSWORD=... POSTGRES_DB=janggi_e2e yarn test:e2e
+POSTGRES_HOST=localhost POSTGRES_PORT=5434 POSTGRES_USER=... POSTGRES_PASSWORD=... POSTGRES_DB=minj_janggi_db_e2e yarn test:e2e
 ```
