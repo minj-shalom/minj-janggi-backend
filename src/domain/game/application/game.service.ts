@@ -178,6 +178,8 @@ export class GameService {
             game: id,
             deleted_at: null,
           });
+          // 기권 직전에 보낸 "진행 중" 저장(자동 저장 등)이 끝난 기록보다 늦게 도착할 수 있어요. 이미 끝난 기록을 그대로 두고 넘어감
+          if (!finished) return;
           const same =
             finished &&
             stored === dto.moves.length &&
