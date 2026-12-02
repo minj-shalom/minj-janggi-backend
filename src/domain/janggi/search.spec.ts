@@ -8,6 +8,7 @@ import {
 import { positionFromJson, type BoardJson, type PieceJson } from './codec.js';
 import { SETUP_IDS, createInitialBoard } from './setup.js';
 import { Position, moveFrom, moveTo, isPass } from './position.js';
+import { squareOf } from './constants.js';
 import { gameEnd, legalMoves } from './rules.js';
 import type { SideName } from './constants.js';
 
@@ -309,5 +310,30 @@ describe('초기 배치', () => {
         expect(legalMoves(pos).length).toBeGreaterThan(20);
       }
     }
+  });
+});
+
+describe('같은 국면 반복 제한', () => {
+  // 실제 대국(최상): 졸 두 개가 앞뒤로 오가다 46번째 수에서 엔진이 (당시 규칙상) 3번째 반복 수를 둬서 저장이 거부됐음. 지금은 4번째 반복부터 금지라 같은 졸 왕복을 4번째까지 이어서 확인
+  const MOVES =
+    '8676 2032 8985 7062 7967 8384 8555 4353 7747 1242 1927 6043 2636 8474 6986 8060 1737 7252 5585 0001 6656 6373 8669 5051 4849 5250 8587 0313 3938 0104 2957 0424 0907 1033 5948 1314 3759 4202 0616 1404 1606 0414 0616 1404 1606 0414 0616 1404 1606'.split(
+      ' ',
+    );
+
+  it('최상 난이도도 국면 기록을 이어받아 4번째 반복 수를 두지 않는다', () => {
+    const pos = Position.fromBoard(createInitialBoard('MSSM', 'MSMS'), 0);
+    for (const code of MOVES) {
+      const [ff, fr, tf, tr] = [...code].map(Number);
+      const move = legalMoves(pos).find(
+        (m) =>
+          moveFrom(m) === squareOf(ff, fr) && moveTo(m) === squareOf(tf, tr),
+      );
+      expect(move).toBeDefined();
+      pos.makeMove(move!);
+    }
+    const options = { ...resolveOptions('master'), timeMs: 300 };
+    expect(options.tunedEval).toBe(true);
+    const result = chooseMove(pos, options);
+    expect(legalMoves(pos)).toContain(result.move);
   });
 });

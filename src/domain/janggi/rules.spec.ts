@@ -555,17 +555,21 @@ describe('같은 국면 반복 제한', () => {
         moveFrom(x) === from[1] * 9 + from[0] && moveTo(x) === to[1] * 9 + to[0],
     );
 
-  it('같은 국면을 세 번째로 만드는 수는 둘 수 없다', () => {
+  it('같은 국면을 네 번째로 만드는 수는 둘 수 없다', () => {
     const pos = start();
-    // 같은 4수 한 바퀴를 두 번 돌면 처음 국면이 세 번째로 돌아오려 함
-    play(pos, [8, 9], [8, 8]);
-    play(pos, [5, 0], [5, 1]);
-    play(pos, [8, 8], [8, 9]);
+    // 같은 4수 한 바퀴를 세 번 돌면 처음 국면이 네 번째로 돌아오려 함
+    const lap = () => {
+      play(pos, [8, 9], [8, 8]);
+      play(pos, [5, 0], [5, 1]);
+      play(pos, [8, 8], [8, 9]);
+    };
+    lap();
     play(pos, [5, 1], [5, 0]); // 처음 국면 (2번째) - 허용
-    play(pos, [8, 9], [8, 8]);
-    play(pos, [5, 0], [5, 1]);
-    play(pos, [8, 8], [8, 9]);
-    expect(canPlay(pos, [5, 1], [5, 0])).toBe(false); // 처음 국면 (3번째) - 금지
+    lap();
+    expect(canPlay(pos, [5, 1], [5, 0])).toBe(true); // 처음 국면 (3번째) - 아이폰 앱처럼 허용
+    play(pos, [5, 1], [5, 0]);
+    lap();
+    expect(canPlay(pos, [5, 1], [5, 0])).toBe(false); // 처음 국면 (4번째) - 금지
     expect(canPlay(pos, [5, 1], [4, 1])).toBe(true); // 다른 수는 가능
   });
 

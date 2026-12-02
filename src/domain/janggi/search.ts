@@ -184,15 +184,19 @@ export class Searcher {
   /** 국면에서 둘 수를 골라요. */
   think(position: Position): SearchResult {
     const started = Date.now();
-    this.pos = this.options.tunedEval
-      ? Position.fromBoard(
-          position.board,
-          position.side,
-          position.lastPassed,
-          position.plyCount,
-          PST_TUNED,
-        )
-      : position.clone();
+    if (this.options.tunedEval) {
+      this.pos = Position.fromBoard(
+        position.board,
+        position.side,
+        position.lastPassed,
+        position.plyCount,
+        PST_TUNED,
+      );
+      // 같은 국면 반복 제한이 엔진에도 똑같이 적용되도록 국면 기록을 이어 줌 (빠뜨리면 금지된 반복 수를 합법으로 보고 둠)
+      this.pos.importHistory(position.exportHistory());
+    } else {
+      this.pos = position.clone();
+    }
     this.nodes = 0;
     this.stopped = false;
     this.deadline = started + this.options.timeMs;

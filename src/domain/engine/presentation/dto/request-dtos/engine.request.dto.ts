@@ -91,7 +91,7 @@ export class PositionDto {
 
   @ApiPropertyOptional({
     description:
-      '처음 보드와 지금까지의 수순. 같은 국면을 3번 넘게 만드는 수(동일 수 반복)를 막는 규칙 판정에 필요합니다. 생략하면 반복 제한 없이 판정합니다.',
+      '처음 보드와 지금까지의 수순. 같은 국면을 4번째로 만드는 수(동일 수 반복)를 막는 규칙 판정에 필요합니다. 생략하면 반복 제한 없이 판정합니다.',
     type: MoveHistoryDto,
   })
   @IsOptional()

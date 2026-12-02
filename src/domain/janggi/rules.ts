@@ -27,12 +27,12 @@ export function realLegalMoves(pos: Position): number[] {
   return result;
 }
 
-/** 같은 국면(둘 차례 포함)을 이 횟수째 만들게 되는 수는 둘 수 없어요 */
-export const REPETITION_LIMIT = 3;
+/** 같은 국면(둘 차례 포함)을 이 횟수째 만들게 되는 수는 둘 수 없어요 (3번째까지는 허용, 4번째부터 금지 - 아이폰 장기 앱과 같음) */
+export const REPETITION_LIMIT = 4;
 
 /**
  * 둘 수 있는 모든 합법 수. 한수쉼은 할 수 있을 때 맨 끝에 하나 들어가요.
- * 같은 국면을 3번째로 만들게 되는 수(동일 수 반복)는 뺍니다. 다만 그러면 둘 수가 하나도 없을 때는 그대로 둬요.
+ * 같은 국면을 4번째로 만들게 되는 수(동일 수 반복)는 뺍니다. 다만 그러면 둘 수가 하나도 없을 때는 그대로 둬요.
  */
 export function legalMoves(pos: Position): number[] {
   const moves = realLegalMoves(pos);
