@@ -140,7 +140,7 @@ export class EngineService {
     };
   }
 
-  /** 수순이 있으면 국면 기록까지 담아서(같은 국면 반복 제한), 없거나 맞지 않으면 보드만으로 만듭니다. */
+  /** 수순이 있으면 국면 기록까지 담아서(반복 수 · 왕복수 제한), 없거나 맞지 않으면 보드만으로 만듭니다. */
   private buildPosition(
     board: BoardJson,
     turn: SideName,

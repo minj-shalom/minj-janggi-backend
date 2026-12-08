@@ -59,6 +59,8 @@ export class Position {
   /** 지금까지 나온 국면의 해시 (맨 끝이 현재 국면). 같은 국면 반복 제한에 씀 */
   private readonly histLo = new Int32Array(4096);
   private readonly histHi = new Int32Array(4096);
+  /** histMove[i] 는 i 번째 국면을 만든 수의 from | to << 7 (맨 처음 국면은 0). 왕복수 제한에 씀 */
+  private readonly histMove = new Int32Array(4096);
   private histTop = 0;
 
   /** 점수(덤 포함, 100 배 한 값): 초 = 남은 기물 합, 한 = 남은 기물 합 + 1.5 */
@@ -114,28 +116,54 @@ export class Position {
     );
     copy.histLo.set(this.histLo.subarray(0, this.histTop));
     copy.histHi.set(this.histHi.subarray(0, this.histTop));
+    copy.histMove.set(this.histMove.subarray(0, this.histTop));
     copy.histTop = this.histTop;
     return copy;
   }
 
-  /** 현재 국면 앞에 나온 국면들의 해시를 [lo, hi, lo, hi, ...] 로 (워커로 넘길 때 씀) */
+  /** 지금까지의 국면 기록(현재 국면 포함)을 [lo, hi, 수, lo, hi, 수, ...] 로 (워커로 넘길 때 씀) */
   exportHistory(): number[] {
     const out: number[] = [];
-    for (let i = 0; i < this.histTop - 1; i++)
-      out.push(this.histLo[i], this.histHi[i]);
+    for (let i = 0; i < this.histTop; i++)
+      out.push(this.histLo[i], this.histHi[i], this.histMove[i]);
     return out;
   }
 
-  /** exportHistory 로 내보낸 해시를 현재 국면 앞에 이어 붙임 */
-  importHistory(pairs: ArrayLike<number>): void {
-    const n = pairs.length >> 1;
-    this.histLo[n] = this.hashLo;
-    this.histHi[n] = this.hashHi;
+  /** exportHistory 로 내보낸 기록을 이어받음 (맨 끝 국면의 해시는 지금 국면의 것을 씀) */
+  importHistory(entries: ArrayLike<number>): void {
+    const n = entries.length / 3;
     for (let i = 0; i < n; i++) {
-      this.histLo[i] = pairs[2 * i];
-      this.histHi[i] = pairs[2 * i + 1];
+      this.histLo[i] = entries[3 * i];
+      this.histHi[i] = entries[3 * i + 1];
+      this.histMove[i] = entries[3 * i + 2];
     }
-    this.histTop = n + 1;
+    this.histLo[n - 1] = this.hashLo;
+    this.histHi[n - 1] = this.hashHi;
+    this.histTop = n;
+  }
+
+  /**
+   * 둘 차례인 쪽이 m 을 두면 한 기물이 두 칸을 왕복해서 같은 칸에 세 번째로 들어가는지.
+   * 자기 수만 이어서 보면 (→가), 가→나, 나→가, 가→나, 나→가(m). 상대가 무엇을 두었는지는 보지 않고,
+   * 중간에 다른 기물을 두거나 한수쉼을 하면 처음부터 다시 셈.
+   */
+  isThirdShuttle(m: number): boolean {
+    const from = m & 127;
+    const to = (m >> 7) & 127;
+    // 자기의 네 수 전까지 기록이 있어야 함 (histMove[0] 은 수가 아님)
+    const first = this.histTop - 8;
+    if (from === to || first < 1) return false;
+    const forth = from | (to << 7);
+    const back = to | (from << 7);
+    const arrival = this.histMove[first];
+    const arrivalFrom = arrival & 127;
+    return (
+      this.histMove[this.histTop - 2] === back &&
+      this.histMove[this.histTop - 4] === forth &&
+      this.histMove[this.histTop - 6] === back &&
+      arrival >> 7 === to &&
+      arrivalFrom !== to
+    );
   }
 
   /** 현재 국면이 지금까지(이번 포함) 몇 번 나왔는지 */
@@ -169,7 +197,7 @@ export class Position {
       this.side ^= 1;
       this.hashLo ^= ZSIDE_LO;
       this.hashHi ^= ZSIDE_HI;
-      this.pushHistory();
+      this.pushHistory(from, to);
       return;
     }
     const cap = (m >> 14) & 15;
@@ -192,10 +220,11 @@ export class Position {
     }
     this.score += this.side === CHO ? delta : -delta;
     this.side ^= 1;
-    this.pushHistory();
+    this.pushHistory(from, to);
   }
 
-  private pushHistory(): void {
+  private pushHistory(from: number, to: number): void {
+    this.histMove[this.histTop] = from | (to << 7);
     this.histLo[this.histTop] = this.hashLo;
     this.histHi[this.histTop] = this.hashHi;
     this.histTop++;

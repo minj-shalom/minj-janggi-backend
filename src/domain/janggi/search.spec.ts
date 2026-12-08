@@ -204,7 +204,12 @@ describe('최상 난이도', () => {
     expect(master.keepTT).toBe(true);
     expect(master.nullAdaptive).toBe(true);
     expect(master.evalExtra).toBeUndefined();
-    for (const level of ['beginner', 'novice', 'intermediate', 'advanced'] as const) {
+    for (const level of [
+      'beginner',
+      'novice',
+      'intermediate',
+      'advanced',
+    ] as const) {
       const options = resolveOptions(level, {}) as unknown as Record<
         string,
         unknown
@@ -314,13 +319,13 @@ describe('초기 배치', () => {
 });
 
 describe('같은 국면 반복 제한', () => {
-  // 실제 대국(최상): 졸 두 개가 앞뒤로 오가다 46번째 수에서 엔진이 (당시 규칙상) 3번째 반복 수를 둬서 저장이 거부됐음. 지금은 4번째 반복부터 금지라 같은 졸 왕복을 4번째까지 이어서 확인
+  // 실제 대국(최상): 졸이 좌우로 오가던 수순. 뒤쪽의 왕복은 이제 왕복수 제한에 걸려서 그 앞까지만 두고 확인
   const MOVES =
-    '8676 2032 8985 7062 7967 8384 8555 4353 7747 1242 1927 6043 2636 8474 6986 8060 1737 7252 5585 0001 6656 6373 8669 5051 4849 5250 8587 0313 3938 0104 2957 0424 0907 1033 5948 1314 3759 4202 0616 1404 1606 0414 0616 1404 1606 0414 0616 1404 1606'.split(
+    '8676 2032 8985 7062 7967 8384 8555 4353 7747 1242 1927 6043 2636 8474 6986 8060 1737 7252 5585 0001 6656 6373 8669 5051 4849 5250 8587 0313 3938 0104 2957 0424 0907 1033 5948 1314 3759 4202 0616 1404 1606 0414 0616 1404 1606 0414'.split(
       ' ',
     );
 
-  it('최상 난이도도 국면 기록을 이어받아 4번째 반복 수를 두지 않는다', () => {
+  it('최상 난이도도 국면 기록을 이어받아 금지된 반복 수를 두지 않는다', () => {
     const pos = Position.fromBoard(createInitialBoard('MSSM', 'MSMS'), 0);
     for (const code of MOVES) {
       const [ff, fr, tf, tr] = [...code].map(Number);
@@ -336,4 +341,52 @@ describe('같은 국면 반복 제한', () => {
     const result = chooseMove(pos, options);
     expect(legalMoves(pos)).toContain(result.move);
   });
+});
+
+describe('왕복수 제한 - 실제 대국', () => {
+  // 모바일 장기 앱에서는 막히는데 엔진이 두었던 수. moves 의 마지막이 그 수
+  const CASES = [
+    {
+      game: 'b36c14f3',
+      blocked: 32,
+      setups: ['SMSM', 'MSMS'] as const,
+      moves:
+        '8676 2032 7967 7062 2937 7242 1747 4282 8979 1242 1936 4344 2616 6043 3938 8060 4749 4434 7747 4272 4656 3244 7686 8373 8676 7383 7686 8373 6676 7383 7989 8373',
+    },
+    {
+      game: '2e573c94',
+      blocked: 77,
+      setups: ['MSMS', 'SMSM'] as const,
+      moves:
+        '4656 4353 0616 6052 0905 1022 1927 7242 1747 2043 5655 1232 7956 4326 1626 0010 0525 1018 4849 0313 6957 4131 2946 3041 4623 1323 2523 1812 5624 5260 8676 3130 7775 4240 7525 2210 8969 1217 5948 1714 2585 8373 8535 5343 5545 8084 2625 6052 4743 1002 2303 0221 0323 2102 2303 0221 0323 2133 4346 3325 2452 2504 5765 8487 6544 4044 4544 1444 2320 3031 2021 3130 2120 3031 2021 3130 2120',
+    },
+  ];
+
+  it.each(CASES)(
+    '$game 의 $blocked 번째 수는 둘 수 없고 최상 난이도도 두지 않는다',
+    ({ setups, moves }) => {
+      const pos = Position.fromBoard(
+        createInitialBoard(setups[0], setups[1]),
+        0,
+      );
+      const codes = moves.split(' ').map((code) => {
+        const [ff, fr, tf, tr] = [...code].map(Number);
+        return { from: squareOf(ff, fr), to: squareOf(tf, tr) };
+      });
+      const find = ({ from, to }: { from: number; to: number }) =>
+        legalMoves(pos).find((m) => moveFrom(m) === from && moveTo(m) === to);
+      const last = codes.pop()!;
+      for (const code of codes) {
+        const move = find(code);
+        expect(move).toBeDefined();
+        pos.makeMove(move!);
+      }
+      expect(find(last)).toBeUndefined();
+      const result = chooseMove(pos, {
+        ...resolveOptions('master'),
+        timeMs: 300,
+      });
+      expect(legalMoves(pos)).toContain(result.move);
+    },
+  );
 });

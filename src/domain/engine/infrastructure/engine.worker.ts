@@ -11,7 +11,7 @@ interface WorkerRequest {
   side: number;
   lastPassed: boolean;
   plyCount: number;
-  /** 앞서 나온 국면의 해시 (같은 국면 반복 제한) */
+  /** 국면 기록 (반복 수 · 왕복수 제한) */
   history: number[];
   options: SearchOptions;
 }

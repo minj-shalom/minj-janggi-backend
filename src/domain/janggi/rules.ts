@@ -32,12 +32,15 @@ export const REPETITION_LIMIT = 4;
 
 /**
  * 둘 수 있는 모든 합법 수. 한수쉼은 할 수 있을 때 맨 끝에 하나 들어가요.
- * 같은 국면을 4번째로 만들게 되는 수(동일 수 반복)는 뺍니다. 다만 그러면 둘 수가 하나도 없을 때는 그대로 둬요.
+ * 아래 두 가지 반복 수는 뺍니다. 다만 그러면 둘 수가 하나도 없을 때(한수쉼 포함)는 그대로 둬요.
+ * - 같은 국면을 4번째로 만드는 수
+ * - 왕복수: 한 기물이 두 칸을 왕복해서 같은 칸에 3번째로 들어가는 수 (Position.isThirdShuttle)
  */
 export function legalMoves(pos: Position): number[] {
   const moves = realLegalMoves(pos);
   if (canPass(pos)) moves.push(pos.passMove());
   const allowed = moves.filter((m) => {
+    if (pos.isThirdShuttle(m)) return false;
     pos.makeMove(m);
     const repeated = pos.repetitionCount() >= REPETITION_LIMIT;
     pos.unmakeMove(m);

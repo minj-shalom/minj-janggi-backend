@@ -531,7 +531,7 @@ describe('국면 검증', () => {
 });
 
 describe('같은 국면 반복 제한', () => {
-  // 초 차 (8,9) ↔ (8,8) 를 오가고 한 장은 (5,0) ↔ (5,1) 를 오가는 국면
+  // 초 차와 한 장이 각각 세 칸을 도는 국면 (두 칸 왕복은 왕복수 제한에 먼저 걸림)
   const start = () =>
     positionFromJson(
       board([
@@ -542,35 +542,46 @@ describe('같은 국면 반복 제한', () => {
       ]),
       'cho',
     );
-  const play = (pos: Position, from: [number, number], to: [number, number]) => {
+  const play = (
+    pos: Position,
+    from: [number, number],
+    to: [number, number],
+  ) => {
     const f = from[1] * 9 + from[0];
     const t = to[1] * 9 + to[0];
     const m = legalMoves(pos).find((x) => moveFrom(x) === f && moveTo(x) === t);
     expect(m).toBeDefined();
     pos.makeMove(m!);
   };
-  const canPlay = (pos: Position, from: [number, number], to: [number, number]) =>
+  const canPlay = (
+    pos: Position,
+    from: [number, number],
+    to: [number, number],
+  ) =>
     legalMoves(pos).some(
       (x) =>
-        moveFrom(x) === from[1] * 9 + from[0] && moveTo(x) === to[1] * 9 + to[0],
+        moveFrom(x) === from[1] * 9 + from[0] &&
+        moveTo(x) === to[1] * 9 + to[0],
     );
 
   it('같은 국면을 네 번째로 만드는 수는 둘 수 없다', () => {
     const pos = start();
-    // 같은 4수 한 바퀴를 세 번 돌면 처음 국면이 네 번째로 돌아오려 함
+    // 같은 6수 한 바퀴를 세 번 돌면 처음 국면이 네 번째로 돌아오려 함
     const lap = () => {
       play(pos, [8, 9], [8, 8]);
       play(pos, [5, 0], [5, 1]);
-      play(pos, [8, 8], [8, 9]);
+      play(pos, [8, 8], [8, 7]);
+      play(pos, [5, 1], [4, 1]);
+      play(pos, [8, 7], [8, 9]);
     };
     lap();
-    play(pos, [5, 1], [5, 0]); // 처음 국면 (2번째) - 허용
+    play(pos, [4, 1], [5, 0]); // 처음 국면 (2번째) - 허용
     lap();
-    expect(canPlay(pos, [5, 1], [5, 0])).toBe(true); // 처음 국면 (3번째) - 아이폰 앱처럼 허용
-    play(pos, [5, 1], [5, 0]);
+    expect(canPlay(pos, [4, 1], [5, 0])).toBe(true); // 처음 국면 (3번째) - 아이폰 앱처럼 허용
+    play(pos, [4, 1], [5, 0]);
     lap();
-    expect(canPlay(pos, [5, 1], [5, 0])).toBe(false); // 처음 국면 (4번째) - 금지
-    expect(canPlay(pos, [5, 1], [4, 1])).toBe(true); // 다른 수는 가능
+    expect(canPlay(pos, [4, 1], [5, 0])).toBe(false); // 처음 국면 (4번째) - 금지
+    expect(canPlay(pos, [4, 1], [4, 0])).toBe(true); // 다른 수는 가능
   });
 
   it('두 번째까지는 허용한다', () => {
@@ -580,5 +591,85 @@ describe('같은 국면 반복 제한', () => {
     play(pos, [8, 8], [8, 9]);
     play(pos, [5, 1], [5, 0]);
     expect(canPlay(pos, [8, 9], [8, 8])).toBe(true);
+  });
+});
+
+describe('왕복수 제한', () => {
+  type XY = [number, number];
+  const start = () =>
+    positionFromJson(
+      board([
+        ['cho', 'general', 3, 9],
+        ['han', 'general', 5, 0],
+        ['cho', 'chariot', 8, 9],
+        ['cho', 'chariot', 0, 9],
+        ['han', 'chariot', 0, 2],
+        ['cho', 'guard', 3, 8], // 한 차가 지나가며 장군이 되지 않게 막음
+        ...padding(),
+      ]),
+      'cho',
+    );
+  const find = (pos: Position, from: XY, to: XY) =>
+    legalMoves(pos).find(
+      (m) =>
+        moveFrom(m) === from[1] * 9 + from[0] &&
+        moveTo(m) === to[1] * 9 + to[0],
+    );
+  const play = (pos: Position, from: XY, to: XY) => {
+    const m = find(pos, from, to);
+    expect(m).toBeDefined();
+    pos.makeMove(m!);
+  };
+  // 상대(한)는 국면이 겹치지 않게 차를 계속 다음 칸으로 옮김
+  const han = (pos: Position, step: number) =>
+    play(pos, [step, 2], [step + 1, 2]);
+  /** 초 차가 (8,8) 에 두 번 들어갔다가 (8,9) 로 나온 국면 */
+  const shuttled = () => {
+    const pos = start();
+    play(pos, [8, 9], [8, 8]);
+    han(pos, 0);
+    play(pos, [8, 8], [8, 9]);
+    han(pos, 1);
+    play(pos, [8, 9], [8, 8]);
+    han(pos, 2);
+    play(pos, [8, 8], [8, 9]);
+    han(pos, 3);
+    return pos;
+  };
+
+  it('같은 칸에 세 번째로 들어가는 왕복은 둘 수 없다', () => {
+    const pos = shuttled();
+    expect(find(pos, [8, 9], [8, 8])).toBeUndefined();
+    expect(find(pos, [8, 9], [8, 7])).toBeDefined(); // 다른 칸은 가능
+    expect(find(pos.clone(), [8, 9], [8, 8])).toBeUndefined(); // 복사해도 유지
+  });
+
+  it('첫 번째 진입은 어느 칸에서 왔든 센다', () => {
+    const pos = start();
+    play(pos, [8, 9], [8, 7]);
+    han(pos, 0);
+    play(pos, [8, 7], [8, 8]); // (8,8) 첫 번째
+    han(pos, 1);
+    play(pos, [8, 8], [8, 9]);
+    han(pos, 2);
+    play(pos, [8, 9], [8, 8]); // 두 번째
+    han(pos, 3);
+    play(pos, [8, 8], [8, 9]);
+    han(pos, 4);
+    expect(find(pos, [8, 9], [8, 8])).toBeUndefined();
+  });
+
+  it('중간에 다른 기물을 두면 처음부터 다시 센다', () => {
+    const pos = shuttled();
+    play(pos, [0, 9], [0, 8]);
+    han(pos, 4);
+    expect(find(pos, [8, 9], [8, 8])).toBeDefined();
+  });
+
+  it('중간에 한수쉼을 해도 처음부터 다시 센다', () => {
+    const pos = shuttled();
+    pos.makeMove(pos.passMove());
+    han(pos, 4);
+    expect(find(pos, [8, 9], [8, 8])).toBeDefined();
   });
 });

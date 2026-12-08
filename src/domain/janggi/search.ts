@@ -192,7 +192,7 @@ export class Searcher {
         position.plyCount,
         PST_TUNED,
       );
-      // 같은 국면 반복 제한이 엔진에도 똑같이 적용되도록 국면 기록을 이어 줌 (빠뜨리면 금지된 반복 수를 합법으로 보고 둠)
+      // 반복 수 · 왕복수 제한이 엔진에도 똑같이 적용되도록 국면 기록을 이어 줌 (빠뜨리면 금지된 수를 합법으로 보고 둠)
       this.pos.importHistory(position.exportHistory());
     } else {
       this.pos = position.clone();
