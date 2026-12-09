@@ -83,6 +83,7 @@ export class EnginePoolService implements OnModuleDestroy {
         side: task.position.side,
         lastPassed: task.position.lastPassed,
         plyCount: task.position.plyCount,
+        lowStage: task.position.lowStage,
         history: task.position.exportHistory(),
         options: task.options,
       });

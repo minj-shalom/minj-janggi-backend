@@ -673,3 +673,75 @@ describe('왕복수 제한', () => {
     expect(find(pos, [8, 9], [8, 8])).toBeDefined();
   });
 });
+
+describe('10점 이하 규칙: 한 번씩 더 둔 뒤 점수로 승부', () => {
+  // 실제 대국의 109수 직전 국면 (초 차례). 초의 사가 한의 졸을 잡으면 한이 9.5점이 됨
+  const before109 = (): Position =>
+    positionFromJson(
+      board([
+        ['han', 'general', 4, 0],
+        ['han', 'guard', 3, 2],
+        ['han', 'horse', 3, 5],
+        ['han', 'soldier', 4, 7],
+        ['cho', 'soldier', 6, 5],
+        ['cho', 'guard', 5, 7],
+        ['cho', 'general', 4, 9],
+        ['cho', 'cannon', 5, 9],
+      ]),
+      'cho',
+    );
+
+  const play = (pos: Position, from: [number, number], to: [number, number]) => {
+    const f = from[1] * 9 + from[0];
+    const t = to[1] * 9 + to[0];
+    const m = legalMoves(pos).find((x) => moveFrom(x) === f && moveTo(x) === t);
+    if (m === undefined) throw new Error(`합법 수가 아님: ${from.join(",")} → ${to.join(",")}`);
+    pos.makeMove(m);
+  };
+
+  it('기물을 잡아 10점 이하가 되어도 바로 끝나지 않는다', () => {
+    const pos = before109();
+    expect(pos.lowStage).toBe(0);
+    play(pos, [5, 7], [4, 7]); // 초의 사가 한의 졸을 잡음 → 한 9.5점
+    expect(pos.total(1)).toBe(950);
+    expect(pos.lowStage).toBe(1);
+    expect(gameEnd(pos)).toBeNull();
+  });
+
+  it('10점 이하가 된 쪽이 상대 기물을 잡으면 상대도 한 수 더 둔 뒤 점수로 승부한다', () => {
+    const pos = before109();
+    play(pos, [5, 7], [4, 7]);
+    play(pos, [3, 5], [4, 7]); // 한의 마가 초의 사를 잡음 → 초 9점
+    expect(pos.total(0)).toBe(900);
+    expect(pos.lowStage).toBe(2);
+    expect(gameEnd(pos)).toBeNull();
+    play(pos, [4, 9], [4, 8]); // 초가 한 수 더 둠
+    expect(gameEnd(pos)).toEqual({
+      winner: 1, // 초 9점 < 한 9.5점
+      reason: 'score',
+      detail: 'low_score',
+    });
+  });
+
+  it('10점 이하가 된 쪽의 수가 기물을 잡지 않으면 그 수로 끝난다', () => {
+    const pos = before109();
+    play(pos, [5, 7], [4, 7]);
+    play(pos, [4, 0], [4, 1]); // 한이 기물을 잡지 않고 둠
+    expect(gameEnd(pos)).toEqual({
+      winner: 0, // 초 12점 > 한 9.5점
+      reason: 'score',
+      detail: 'low_score',
+    });
+  });
+
+  it('수를 물러도 단계가 되돌아간다', () => {
+    const pos = before109();
+    const m = legalMoves(pos).find(
+      (x) => moveFrom(x) === 7 * 9 + 5 && moveTo(x) === 7 * 9 + 4,
+    )!;
+    pos.makeMove(m);
+    expect(pos.lowStage).toBe(1);
+    pos.unmakeMove(m);
+    expect(pos.lowStage).toBe(0);
+  });
+});

@@ -8,6 +8,7 @@ import {
   HAN_KOMI,
   HORSE,
   KIND_VALUE,
+  LOW_SCORE_LIMIT,
   SOLDIER,
   SQUARES,
 } from './constants.js';
@@ -52,9 +53,16 @@ export class Position {
   lastPassed = false;
   /** 지금까지 둔 수(한수쉼 포함). 한 대국은 GAME_MOVE_LIMIT 수까지 */
   plyCount = 0;
+  /**
+   * 10점 이하 규칙의 진행 단계. 기물을 잡아 어느 한 쪽이 10점 이하가 되어도 바로 끝내지 않고 한 번씩 더 둬요.
+   * 0 = 해당 없음 · 1 = 10점 이하가 된 쪽이 한 수 더 둘 차례 ·
+   * 2 = 그 수가 기물을 잡아서 상대가 한 수 더 둘 차례 · 3 = 더 둘 수가 끝나서 점수로 승부를 가름
+   */
+  lowStage = 0;
   /** 각 진영의 남은 기물 점수 합 (덤 제외, 100 배 한 값) */
   readonly points = new Int16Array(2);
   private readonly passStack = new Uint8Array(4096);
+  private readonly lowStack = new Uint8Array(4096);
   private stackTop = 0;
   /** 지금까지 나온 국면의 해시 (맨 끝이 현재 국면). 같은 국면 반복 제한에 씀 */
   private readonly histLo = new Int32Array(4096);
@@ -74,6 +82,7 @@ export class Position {
     lastPassed = false,
     plyCount = 0,
     pst: Int16Array = PST,
+    lowStage?: number,
   ): Position {
     const pos = new Position();
     pos.pst = pst;
@@ -100,6 +109,12 @@ export class Position {
       pos.hashLo ^= ZSIDE_LO;
       pos.hashHi ^= ZSIDE_HI;
     }
+    // 단계를 모르는 국면(보드만 받은 경우)이 이미 10점 이하라면 예전처럼 끝난 것으로 봐요
+    pos.lowStage =
+      lowStage ??
+      (pos.total(CHO) <= LOW_SCORE_LIMIT || pos.total(HAN) <= LOW_SCORE_LIMIT
+        ? 3
+        : 0);
     pos.histLo[0] = pos.hashLo;
     pos.histHi[0] = pos.hashHi;
     pos.histTop = 1;
@@ -113,6 +128,7 @@ export class Position {
       this.lastPassed,
       this.plyCount,
       this.pst,
+      this.lowStage,
     );
     copy.histLo.set(this.histLo.subarray(0, this.histTop));
     copy.histHi.set(this.histHi.subarray(0, this.histTop));
@@ -185,7 +201,8 @@ export class Position {
   makeMove(m: number): void {
     const from = m & 127;
     const to = (m >> 7) & 127;
-    this.passStack[this.stackTop++] = this.lastPassed ? 1 : 0;
+    this.passStack[this.stackTop] = this.lastPassed ? 1 : 0;
+    this.lowStack[this.stackTop++] = this.lowStage;
     this.plyCount++;
     const nowPass = from === to;
     if (this.lastPassed !== nowPass) {
@@ -197,6 +214,7 @@ export class Position {
       this.side ^= 1;
       this.hashLo ^= ZSIDE_LO;
       this.hashHi ^= ZSIDE_HI;
+      this.advanceLowStage(false);
       this.pushHistory(from, to);
       return;
     }
@@ -220,7 +238,29 @@ export class Position {
     }
     this.score += this.side === CHO ? delta : -delta;
     this.side ^= 1;
+    this.advanceLowStage(cap !== 0);
     this.pushHistory(from, to);
+  }
+
+  /** 수를 둔 뒤 10점 이하 규칙의 단계를 넘겨요 (captured: 그 수가 기물을 잡았는지) */
+  private advanceLowStage(captured: boolean): void {
+    switch (this.lowStage) {
+      case 0:
+        if (
+          captured &&
+          (this.total(CHO) <= LOW_SCORE_LIMIT ||
+            this.total(HAN) <= LOW_SCORE_LIMIT)
+        )
+          this.lowStage = 1;
+        break;
+      case 1:
+        // 10점 이하가 된 쪽이 한 수 더 뒀어요: 상대의 기물을 잡았다면 상대도 한 수 더 둬요
+        this.lowStage = captured ? 2 : 3;
+        break;
+      case 2:
+        this.lowStage = 3;
+        break;
+    }
   }
 
   private pushHistory(from: number, to: number): void {
@@ -234,6 +274,7 @@ export class Position {
     const from = m & 127;
     const to = (m >> 7) & 127;
     const was = this.passStack[--this.stackTop] === 1;
+    this.lowStage = this.lowStack[this.stackTop];
     this.histTop--;
     this.plyCount--;
     if (this.lastPassed !== was) {

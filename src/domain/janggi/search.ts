@@ -7,7 +7,6 @@ import {
   HAN,
   HORSE,
   KIND_VALUE,
-  LOW_SCORE_LIMIT,
   MAX_MOVES,
   ORDER_VALUE,
 } from './constants.js';
@@ -191,6 +190,7 @@ export class Searcher {
         position.lastPassed,
         position.plyCount,
         PST_TUNED,
+        position.lowStage,
       );
       // 반복 수 · 왕복수 제한이 엔진에도 똑같이 적용되도록 국면 기록을 이어 줌 (빠뜨리면 금지된 수를 합법으로 보고 둠)
       this.pos.importHistory(position.exportHistory());
@@ -431,7 +431,7 @@ export class Searcher {
    * 규칙으로 이미 끝난 국면이면 둘 차례인 쪽 기준 점수(이기면 +, 지면 -), 아니면 null.
    * (외통은 수를 생성하면서 따로 판정)
    * - 점수가 뒤진 쪽이 방금 한수쉼을 했다면 그 쪽이 진 것
-   * - 10점 이하가 된 쪽이 있거나 200수에 도달하면 점수가 앞선 쪽이 이김 (두 장이 마주 보는 빅장은 끝나지 않음)
+   * - 10점 이하 규칙의 마지막 수까지 두었거나 200수에 도달하면 점수가 앞선 쪽이 이김 (두 장이 마주 보는 빅장은 끝나지 않음)
    */
   private terminalScore(): number | null {
     const pos = this.pos;
@@ -440,11 +440,7 @@ export class Searcher {
       return SCORE_WIN;
     const cho = pos.total(CHO);
     const han = pos.total(HAN);
-    if (
-      cho <= LOW_SCORE_LIMIT ||
-      han <= LOW_SCORE_LIMIT ||
-      pos.plyCount >= GAME_MOVE_LIMIT
-    ) {
+    if (pos.lowStage === 3 || pos.plyCount >= GAME_MOVE_LIMIT) {
       return (cho > han ? CHO : HAN) === side ? SCORE_WIN : -SCORE_WIN;
     }
     return null;

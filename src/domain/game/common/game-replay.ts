@@ -130,7 +130,7 @@ const SIDE_LABELS: Record<SideName, string> = { cho: '초', han: '한' };
 const DETAIL_LABELS: Record<EndDetail, string> = {
   checkmate: '외통',
   pass_behind: '점수가 뒤진 쪽의 한수쉼',
-  low_score: '10점 이하',
+  low_score: '10점 이하 (한 수씩 더 둔 뒤)',
   move_limit: '200수 도달',
 };
 

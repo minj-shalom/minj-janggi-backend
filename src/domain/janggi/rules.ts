@@ -2,7 +2,6 @@ import {
   CHO,
   GAME_MOVE_LIMIT,
   HAN,
-  LOW_SCORE_LIMIT,
   MAX_MOVES,
 } from './constants.js';
 import { generateMoves } from './movegen.js';
@@ -97,7 +96,8 @@ export interface GameEnd {
  * 이 국면에서 대국이 이미 끝났는지 (끝났으면 승자와 이유). 우선순위는 위에서부터:
  * 1. pass_behind: 점수가 뒤진 쪽이 한수쉼을 하면 그 쪽이 패배
  * 2. checkmate: 장군인데 피할 수 없음(외통) → 둘 차례인 쪽이 패배
- * 3. low_score: 어느 한 쪽이 10점 이하가 되면 그 자리에서 점수로 승부
+ * 3. low_score: 기물을 잡아 어느 한 쪽이 10점 이하가 되면, 그 쪽이 한 수 더 두고 점수로 승부.
+ *    그 수가 상대의 기물을 잡았다면 상대도 한 수 더 두고 점수로 승부 (Position.lowStage)
  * 4. move_limit: 200수에 도달하면 점수로 승부
  * 두 장이 마주 보는 빅장은 대국을 끝내지 않고 그대로 계속해요.
  * 무승부는 없고, 점수 승부는 한의 덤 1.5 때문에 동점이 없어요.
@@ -114,7 +114,7 @@ export function gameEnd(pos: Position): GameEnd | null {
   if (pos.inCheck(side) && !hasRealLegalMove(pos)) {
     return { winner: side ^ 1, reason: 'checkmate', detail: 'checkmate' };
   }
-  if (pos.total(CHO) <= LOW_SCORE_LIMIT || pos.total(HAN) <= LOW_SCORE_LIMIT) {
+  if (pos.lowStage === 3) {
     return { winner: scoreWinner(), reason: 'score', detail: 'low_score' };
   }
   if (pos.plyCount >= GAME_MOVE_LIMIT)
