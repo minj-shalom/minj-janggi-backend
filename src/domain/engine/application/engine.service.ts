@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { Level } from '../../reference/domain/level.entity.js';
 import { EnginePoolService } from '../infrastructure/engine-pool.service.js';
@@ -35,6 +35,7 @@ const OPTIONS_CACHE_MS = 60_000;
 
 @Injectable()
 export class EngineService {
+  private readonly logger = new Logger(EngineService.name);
   private readonly optionsCache = new Map<
     LevelCode,
     { options: SearchOptions; at: number }
@@ -90,6 +91,10 @@ export class EngineService {
     const result = await this.pool.search(position, options);
     if (result.move === 0)
       throw new BusinessException(GameExceptionCode.NO_LEGAL_MOVE);
+    // 대국 분석용: 수마다 엔진 점수(둘 차례 기준 cp) · 깊이 · 시간을 남김
+    this.logger.log(
+      `bestMove level=${level} side=${turn} ply=${moveCount} move=${this.describeMove(result.move)} score=${result.score} depth=${result.depth} nodes=${result.nodes} elapsedMs=${result.elapsedMs}`,
+    );
     return {
       move: moveToJson(result.move),
       pass: isPass(result.move),
@@ -98,6 +103,11 @@ export class EngineService {
       nodes: result.nodes,
       elapsedMs: result.elapsedMs,
     };
+  }
+
+  private describeMove(move: number): string {
+    const { from, to } = moveToJson(move);
+    return `${from.file},${from.rank}->${to.file},${to.rank}`;
   }
 
   /** 둘 차례인 쪽의 합법 수. from 을 주면 그 칸의 기물이 갈 수 있는 칸만 (이동 힌트용) */
